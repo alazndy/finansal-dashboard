@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Finansal Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:           #0a0a0a;
+      --surface:      #111111;
+      --surface2:     #161616;
+      --border:       #1e1e1e;
+      --border-md:    #262626;
+      --text:         #e8e8e8;
+      --text-muted:   #555555;
+      --text-dim:     #808080;
+      --accent:       #c8a45a;
+      --accent-dim:   rgba(200, 164, 90, 0.12);
+      --pos:          #22c55e;
+      --pos-bg:       rgba(34, 197, 94, 0.08);
+      --neg:          #f04040;
+      --neg-bg:       rgba(240, 64, 64, 0.08);
+      --r:            8px;
+      --f:            'Geist', -apple-system, sans-serif;
+      --fm:           'JetBrains Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--f);
+      min-height: 100vh;
+      line-height: 1.5;
+      /* subtle radial ambient lights */
+      background-image:
+        radial-gradient(ellipse 60% 40% at 15% 0%,   rgba(200, 164, 90, 0.05)  0%, transparent 70%),
+        radial-gradient(ellipse 50% 35% at 85% 100%, rgba(34, 197, 94, 0.04)   0%, transparent 60%);
+    }
+
+    /* Dot-grid overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; pointer-events: none; z-index: 0;
+      background-image: radial-gradient(circle, rgba(255,255,255,0.06) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+
+    /* ── Scrolling Ticker ── */
+    .ticker-bar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center;
+      height: 38px;
+      background: rgba(17,17,17,0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    .ticker-label {
+      flex-shrink: 0;
+      display: flex; align-items: center; gap: 6px;
+      padding: 0 18px;
+      border-right: 1px solid var(--border-md);
+      height: 100%;
+      background: var(--surface2);
+    }
+
+    .live-dot {
+      width: 6px; height: 6px;
+      background: var(--pos);
+      border-radius: 50%;
+      animation: pulse 2s ease infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; box-shadow: 0 0 0 0 rgba(34,197,94,0.4); }
+      50%       { opacity: 0.6; box-shadow: 0 0 0 4px rgba(34,197,94,0); }
+    }
+
+    .ticker-label span {
+      font-family: var(--fm);
+      font-size: 9px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      text-transform: uppercase;
+    }
+
+    .ticker-scroll { flex: 1; overflow: hidden; }
+
+    .ticker-track {
+      display: flex;
+      animation: scroll-ticker 35s linear infinite;
+      width: max-content;
+    }
+
+    .ticker-track:hover { animation-play-state: paused; }
+
+    @keyframes scroll-ticker {
+      from { transform: translateX(0); }
+      to   { transform: translateX(-50%); }
+    }
+
+    .ticker-item {
+      display: flex; align-items: center; gap: 8px;
+      padding: 0 28px;
+      border-right: 1px solid var(--border);
+      height: 38px;
+      font-family: var(--fm);
+      font-size: 12px;
+      white-space: nowrap;
+    }
+
+    .ticker-pair  { color: var(--text-muted); font-weight: 400; }
+    .ticker-rate  { color: var(--text); font-weight: 500; }
+    .ticker-chg   { font-size: 10px; }
+    .c-pos { color: var(--pos); }
+    .c-neg { color: var(--neg); }
+
+    /* ── Layout ── */
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 0 24px 56px;
+    }
+
+    /* ── Header ── */
+    .header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 22px 0 18px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .logo-block { display: flex; align-items: center; gap: 14px; }
+
+    .logo {
+      font-size: 22px; font-weight: 800;
+      letter-spacing: -0.8px;
+      color: var(--accent);
+    }
+
+    .logo em { color: var(--text); font-style: normal; font-weight: 400; }
+
+    .badge {
+      font-family: var(--fm);
+      font-size: 9px; font-weight: 500;
+      letter-spacing: 1.8px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      background: var(--surface);
+      border: 1px solid var(--border-md);
+      padding: 3px 9px; border-radius: 4px;
+    }
+
+    .header-right { display: flex; align-items: center; gap: 18px; }
+
+    .update-info {
+      font-family: var(--fm);
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .update-info strong { color: var(--text-dim); }
+
+    .countdown-bar {
+      width: 80px; height: 2px;
+      background: var(--border-md);
+      border-radius: 1px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+      margin-left: 8px;
+    }
+
+    .countdown-fill {
+      height: 100%;
+      background: var(--accent);
+      width: 100%;
+      transform-origin: left;
+      animation: countdown 60s linear;
+    }
+
+    @keyframes countdown {
+      from { transform: scaleX(1); }
+      to   { transform: scaleX(0); }
+    }
+
+    .btn {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 8px 15px;
+      border-radius: var(--r);
+      border: 1px solid var(--border-md);
+      background: var(--surface);
+      color: var(--text-dim);
+      font-family: var(--f);
+      font-size: 12px; font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.18s, color 0.18s, background 0.18s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: var(--accent-dim);
+    }
+
+    .btn svg { width: 13px; height: 13px; transition: transform 0.5s; }
+    .btn:hover svg { transform: rotate(180deg); }
+    .btn.spinning svg { animation: spin 0.65s ease; }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Section ── */
+    .section { margin-top: 28px; }
+
+    .section-head {
+      display: flex; align-items: center; gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .section-title {
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 2.5px; text-transform: uppercase;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
+
+    .section-rule { flex: 1; height: 1px; background: var(--border); }
+
+    /* ── Currency Cards ── */
+    .fx-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+    }
+
+    @media (max-width: 960px)  { .fx-grid { grid-template-columns: repeat(2,1fr); } }
+    @media (max-width: 480px)  { .fx-grid { grid-template-columns: 1fr; } }
+
+    .fx-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      padding: 18px 20px 16px;
+      position: relative; overflow: hidden;
+      transition: border-color 0.2s;
+    }
+
+    .fx-card::after {
+      content: '';
+      position: absolute; top: 0; left: 0; right: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--accent), transparent);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .fx-card:hover { border-color: var(--border-md); }
+    .fx-card:hover::after { opacity: 1; }
+
+    /* Big watermark letter */
+    .fx-card .watermark {
+      position: absolute; bottom: -6px; right: 8px;
+      font-family: var(--fm);
+      font-size: 56px; font-weight: 700;
+      color: rgba(255,255,255,0.025);
+      pointer-events: none;
+      letter-spacing: -4px;
+      line-height: 1;
+    }
+
+    .fx-pair {
+      font-family: var(--fm);
+      font-size: 10px; font-weight: 600;
+      letter-spacing: 2px; text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+    }
+
+    .fx-rate {
+      font-family: var(--fm);
+      font-size: 26px; font-weight: 500;
+      color: var(--text);
+      line-height: 1;
+      margin-bottom: 14px;
+      min-height: 26px;
+      transition: color 0.2s;
+    }
+
+    .fx-rate.loading { color: var(--text-muted); font-size: 16px; animation: blink 1.4s ease infinite; }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.25} }
+
+    .fx-rate.flash-up   { animation: fup 0.45s ease; }
+    .fx-rate.flash-down { animation: fdn 0.45s ease; }
+
+    @keyframes fup { 0%,100%{color:var(--text)} 40%{color:var(--pos)} }
+    @keyframes fdn { 0%,100%{color:var(--text)} 40%{color:var(--neg)} }
+
+    .fx-footer { display: flex; align-items: center; justify-content: space-between; }
+
+    .fx-change {
+      font-family: var(--fm);
+      font-size: 12px; font-weight: 500;
+      display: flex; align-items: center; gap: 3px;
+    }
+
+    .fx-name { font-size: 11px; color: var(--text-muted); }
+
+    /* ── Portfolio Card ── */
+    .portfolio-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r);
+      overflow: hidden;
+    }
+
+    .ptf-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .ptf-title { font-size: 13px; font-weight: 600; }
+
+    .btn-gold {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 7px 14px;
+      border-radius: 6px;
+      border: none;
+      background: var(--accent);
+      color: #0a0a0a;
+      font-family: var(--f);
+      font-size: 12px; font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s, transform 0.15s;
+    }
+
+    .btn-gold:hover { background: #dbb96a; transform: translateY(-1px); }
+    .btn-gold svg { width: 11px; height: 11px; }
+
+    /* ── Add Form ── */
+    .add-form {
+      display: none;
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface2);
+    }
+
+    .add-form.open { display: block; }
+
+    .form-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 1fr 160px auto;
+      gap: 10px;
+      align-items: end;
+    }
+
+    @media (max-width: 900px) {
+      .form-row { grid-template-columns: 1fr 1fr; }
+    }
+
+    .fg { display: flex; flex-direction: column; gap: 5px; }
+
+    .fg label {
+      font-size: 9px; font-weight: 600;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--text-muted);
+    }
+
+    .fg input {
+      background: var(--surface);
+      border: 1px solid var(--border-md);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 6px;
+      font-family: var(--fm);
+      font-size: 13px;
+      transition: border-color 0.18s;
+      width: 100%;
+    }
+
+    .fg input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .fg input::placeholder { color: var(--text-muted); }
+
+    .btn-submit {
+      padding: 9px 18px;
+      border-radius: 6px;
+      border: none;
+      background: var(--pos);
+      color: #0a0a0a;
+      font-family: var(--f);
+      font-size: 12px; font-weight: 700;
+      cursor: pointer;
+      transition: background 0.18s;
+      white-space: nowrap;
+      align-self: flex-end;
+    }
+
+    .btn-submit:hover { background: #34d65e; }
+
+    /* ── Table ── */
+    .tbl-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+
+    thead { background: var(--surface2); }
+
+    th {
+      font-family: var(--fm);
+      font-size: 9px; font-weight: 600;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      color: var(--text-muted);
+      padding: 11px 16px;
+      text-align: right;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    th:first-child { text-align: left; }
+    th:last-child  { text-align: center; }
+
+    td {
+      padding: 14px 16px;
+      font-family: var(--fm);
+      font-size: 13px;
+      color: var(--text);
+      text-align: right;
+      border-bottom: 1px solid rgba(30,30,30,0.7);
+      transition: background 0.15s;
+    }
+
+    td:first-child { text-align: left; }
+    td:last-child  { text-align: center; }
+
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(255,255,255,0.018); }
+
+    .sym { font-size: 14px; font-weight: 600; }
+    .sym-sub { font-size: 10px; color: var(--text-muted); font-weight: 300; margin-top: 1px; }
+
+    .v-pos { color: var(--pos); }
+    .v-neg { color: var(--neg); }
+
+    .loading-cell { color: var(--text-muted); font-size: 11px; animation: blink 1.4s ease infinite; }
+
+    .manual-price-wrap {
+      display: flex; align-items: center; gap: 4px;
+    }
+
+    .manual-price-input {
+      background: var(--surface2);
+      border: 1px solid var(--border-md);
+      color: var(--text);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-family: var(--fm);
+      font-size: 12px;
+      width: 100px;
+      transition: border-color 0.18s;
+    }
+
+    .manual-price-input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    .manual-price-input::placeholder { color: var(--text-muted); font-size: 11px; }
+
+    .manual-price-btn {
+      background: var(--accent-dim);
+      border: 1px solid var(--accent);
+      color: var(--accent);
+      padding: 5px 8px;
+      border-radius: 5px;
+      font-size: 12px;
+      cursor: pointer;
+      transition: background 0.18s;
+      line-height: 1;
+    }
+
+    .manual-price-btn:hover { background: var(--accent); color: #0a0a0a; }
+
+    .btn-del {
+      background: none;
+      border: 1px solid transparent;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 9px;
+      border-radius: 5px;
+      font-size: 14px; line-height: 1;
+      transition: border-color 0.18s, color 0.18s, background 0.18s;
+    }
+
+    .btn-del:hover {
+      border-color: var(--neg);
+      color: var(--neg);
+      background: var(--neg-bg);
+    }
+
+    /* ── Empty State ── */
+    .empty {
+      text-align: center;
+      padding: 52px 24px;
+      color: var(--text-muted);
+    }
+
+    .empty-icon {
+      font-size: 36px;
+      opacity: 0.25;
+      display: block;
+      margin-bottom: 12px;
+    }
+
+    .empty p { font-size: 12px; font-family: var(--fm); }
+
+    /* ── Summary ── */
+    .ptf-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      border-top: 1px solid var(--border);
+    }
+
+    @media (max-width: 560px) {
+      .ptf-summary { grid-template-columns: 1fr; }
+    }
+
+    .sum-item {
+      padding: 16px 20px;
+      border-right: 1px solid var(--border);
+    }
+
+    .sum-item:last-child { border-right: none; }
+
+    .sum-label {
+      font-size: 9px; font-weight: 600;
+      letter-spacing: 2px; text-transform: uppercase;
+      color: var(--text-muted);
+      margin-bottom: 6px;
+    }
+
+    .sum-val {
+      font-family: var(--fm);
+      font-size: 20px; font-weight: 500;
+    }
+
+    /* ── Error Toast ── */
+    #errToast {
+      position: fixed; bottom: 24px; right: 24px; z-index: 999;
+      background: #1a0e0e;
+      border: 1px solid var(--neg);
+      color: var(--neg);
+      padding: 11px 15px;
+      border-radius: 8px;
+      font-family: var(--fm);
+      font-size: 12px;
+      max-width: 340px;
+      display: none;
+    }
+
+    #errToast.show {
+      display: block;
+      animation: slideup 0.3s ease;
+    }
+
+    @keyframes slideup {
+      from { opacity: 0; transform: translateY(8px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ticker Bar -->
+  <div class="ticker-bar">
+    <div class="ticker-label">
+      <div class="live-dot"></div>
+      <span>Canlı</span>
+    </div>
+    <div class="ticker-scroll">
+      <div class="ticker-track" id="tickerTrack">
+        <div class="ticker-item"><span class="ticker-pair">USD/TRY</span><span class="ticker-rate" id="t-USDTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">EUR/TRY</span><span class="ticker-rate" id="t-EURTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">GBP/TRY</span><span class="ticker-rate" id="t-GBPTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">XAU/TRY</span><span class="ticker-rate" id="t-XAUTRY">···</span></div>
+        <!-- Duplicates for seamless loop -->
+        <div class="ticker-item"><span class="ticker-pair">USD/TRY</span><span class="ticker-rate" id="t2-USDTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">EUR/TRY</span><span class="ticker-rate" id="t2-EURTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">GBP/TRY</span><span class="ticker-rate" id="t2-GBPTRY">···</span></div>
+        <div class="ticker-item"><span class="ticker-pair">XAU/TRY</span><span class="ticker-rate" id="t2-XAUTRY">···</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+
+    <!-- Header -->
+    <header class="header">
+      <div class="logo-block">
+        <div class="logo">FIN<em>DESK</em></div>
+        <span class="badge">BIST · FX · Portföy</span>
+      </div>
+      <div class="header-right">
+        <div class="update-info">
+          güncellendi: <strong id="lastTime">—</strong>
+          <span class="countdown-bar"><span class="countdown-fill" id="cdfill"></span></span>
+        </div>
+        <button class="btn" id="btnRefresh" onclick="refreshAll()">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 12a9 9 0 019-9 9.75 9.75 0 016.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+            <path d="M21 12a9 9 0 01-9 9 9.75 9.75 0 01-6.74-2.74L3 16"/>
+            <path d="M8 16H3v5"/>
+          </svg>
+          Yenile
+        </button>
+      </div>
+    </header>
+
+    <!-- FX Section -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">Döviz Kurları</span>
+        <div class="section-rule"></div>
+      </div>
+      <div class="fx-grid">
+
+        <div class="fx-card">
+          <div class="watermark">$</div>
+          <div class="fx-pair">USD / TRY</div>
+          <div class="fx-rate loading" id="r-USDTRY">···</div>
+          <div class="fx-footer">
+            <span class="fx-change" id="ch-USDTRY">—</span>
+            <span class="fx-name">Amerikan Doları</span>
+          </div>
+        </div>
+
+        <div class="fx-card">
+          <div class="watermark">€</div>
+          <div class="fx-pair">EUR / TRY</div>
+          <div class="fx-rate loading" id="r-EURTRY">···</div>
+          <div class="fx-footer">
+            <span class="fx-change" id="ch-EURTRY">—</span>
+            <span class="fx-name">Euro</span>
+          </div>
+        </div>
+
+        <div class="fx-card">
+          <div class="watermark">£</div>
+          <div class="fx-pair">GBP / TRY</div>
+          <div class="fx-rate loading" id="r-GBPTRY">···</div>
+          <div class="fx-footer">
+            <span class="fx-change" id="ch-GBPTRY">—</span>
+            <span class="fx-name">İngiliz Sterlini</span>
+          </div>
+        </div>
+
+        <div class="fx-card">
+          <div class="watermark">Au</div>
+          <div class="fx-pair">XAU / TRY</div>
+          <div class="fx-rate loading" id="r-XAUTRY">···</div>
+          <div class="fx-footer">
+            <span class="fx-change" id="ch-XAUTRY">—</span>
+            <span class="fx-name">Altın (troy oz)</span>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Portfolio Section -->
+    <section class="section">
+      <div class="section-head">
+        <span class="section-title">BIST Portföy</span>
+        <div class="section-rule"></div>
+      </div>
+      <div class="portfolio-card">
+
+        <div class="ptf-header">
+          <span class="ptf-title">Hisse Senetleri</span>
+          <button class="btn-gold" onclick="toggleForm()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Hisse Ekle
+          </button>
+        </div>
+
+        <div class="add-form" id="addForm">
+          <div class="form-row">
+            <div class="fg">
+              <label>Ticker</label>
+              <input id="iTickr" type="text" placeholder="THYAO" />
+            </div>
+            <div class="fg">
+              <label>Alış Fiyatı (₺)</label>
+              <input id="iBuy" type="number" step="0.01" min="0" placeholder="0.00" />
+            </div>
+            <div class="fg">
+              <label>Miktar (Adet)</label>
+              <input id="iQty" type="number" min="1" placeholder="100" />
+            </div>
+            <div class="fg">
+              <label>Alış Tarihi</label>
+              <input id="iDate" type="date" />
+            </div>
+            <button class="btn-submit" onclick="addStock()">Ekle</button>
+          </div>
+        </div>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Hisse</th>
+                <th>Alış Fiyatı</th>
+                <th>Miktar</th>
+                <th>Güncel Fiyat</th>
+                <th>Değer (₺)</th>
+                <th>K/Z (₺)</th>
+                <th>K/Z (%)</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="ptfBody"></tbody>
+          </table>
+        </div>
+
+        <div class="ptf-summary">
+          <div class="sum-item">
+            <div class="sum-label">Toplam Maliyet</div>
+            <div class="sum-val" id="sCost">—</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Portföy Değeri</div>
+            <div class="sum-val" id="sVal">—</div>
+          </div>
+          <div class="sum-item">
+            <div class="sum-label">Toplam K/Z</div>
+            <div class="sum-val" id="sPL">—</div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </div>
+
+  <div id="errToast"></div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+function initializeDefaultPortfolio() {
+  if (localStorage.getItem('fd_portfolio') !== null) return;
+  const defaults = [
+    { id: Date.now(), ticker: 'TUPRS', buyPrice: 264.26, qty: 82, date: '2026-03-13' }
+  ];
+  localStorage.setItem('fd_portfolio', JSON.stringify(defaults));
+}
+
+initializeDefaultPortfolio();
+let portfolio = JSON.parse(localStorage.getItem('fd_portfolio') || '[]');
+let prices    = {}; // { TICKER: currentPrice }
+let rates     = { USD: null, EUR: null, GBP: null, XAU: null };
+let prevRates = { USD: null, EUR: null, GBP: null, XAU: null };
+let timer     = null;
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+const fmt = (n, dec = 2) =>
+  n == null || isNaN(n)
+    ? '—'
+    : n.toLocaleString('tr-TR', { minimumFractionDigits: dec, maximumFractionDigits: dec });
+
+const nowStr = () =>
+  new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function showErr(msg) {
+  const el = document.getElementById('errToast');
+  el.textContent = '⚠ ' + msg;
+  el.classList.add('show');
+  setTimeout(() => el.classList.remove('show'), 4500);
+}
+
+function restartCountdown() {
+  const fill = document.getElementById('cdfill');
+  // Re-trigger animation by replacing element
+  const parent = fill.parentNode;
+  const clone = fill.cloneNode(true);
+  parent.replaceChild(clone, fill);
+}
+
+// ── Exchange Rates ────────────────────────────────────────────────────────────
+async function fetchRates() {
+  try {
+    const res  = await fetch('https://open.er-api.com/v6/latest/USD');
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const data = await res.json();
+
+    if (data.result !== 'success') throw new Error('API başarısız döndü');
+
+    const r = data.rates;
+    if (!r || !r.TRY) throw new Error('TRY verisi yok');
+
+    prevRates = { ...rates };
+
+    rates.USD = r.TRY;                               // 1 USD = X TRY
+    rates.EUR = r.TRY / (r.EUR || 1);               // 1 EUR = X TRY
+    rates.GBP = r.TRY / (r.GBP || 1);              // 1 GBP = X TRY
+    // XAU in the USD base response: rates.XAU = oz_per_dollar → invert for USD/oz, then × TRY/USD
+    if (r.XAU && r.XAU > 0) {
+      rates.XAU = (1 / r.XAU) * r.TRY;             // 1 oz gold in TRY
+    } else {
+      // Fallback: fetch XAU base
+      try {
+        const gr  = await fetch('https://open.er-api.com/v6/latest/XAU');
+        const gd  = await gr.json();
+        if (gd.result === 'success' && gd.rates?.TRY) {
+          rates.XAU = gd.rates.TRY;
+        }
+      } catch {}
+    }
+
+    renderFxCards();
+    renderTicker();
+  } catch (e) {
+    showErr('Döviz verileri alınamadı: ' + e.message);
+  }
+}
+
+function renderFxCards() {
+  const pairs = [
+    { key: 'USDTRY', rate: rates.USD, prev: prevRates.USD, dec: 4, name: 'Dolar'    },
+    { key: 'EURTRY', rate: rates.EUR, prev: prevRates.EUR, dec: 4, name: 'Euro'      },
+    { key: 'GBPTRY', rate: rates.GBP, prev: prevRates.GBP, dec: 4, name: 'Sterlin'   },
+    { key: 'XAUTRY', rate: rates.XAU, prev: prevRates.XAU, dec: 0, name: 'Altın'     },
+  ];
+
+  pairs.forEach(({ key, rate, prev, dec }) => {
+    const rEl  = document.getElementById('r-' + key);
+    const cEl  = document.getElementById('ch-' + key);
+    if (!rEl || !cEl || rate == null) return;
+
+    rEl.textContent = fmt(rate, dec);
+    rEl.classList.remove('loading');
+
+    const pct   = prev && prev !== rate ? ((rate - prev) / prev * 100) : 0;
+    const arrow = pct >= 0 ? '▲' : '▼';
+    cEl.textContent = `${arrow} ${Math.abs(pct).toFixed(3)}%`;
+    cEl.className   = 'fx-change ' + (pct >= 0 ? 'c-pos' : 'c-neg');
+
+    if (prev && rate !== prev) {
+      rEl.classList.remove('flash-up', 'flash-down');
+      void rEl.offsetWidth; // reflow
+      rEl.classList.add(rate > prev ? 'flash-up' : 'flash-down');
+    }
+  });
+}
+
+function renderTicker() {
+  const pairs = [
+    { key: 'USDTRY', rate: rates.USD, dec: 4 },
+    { key: 'EURTRY', rate: rates.EUR, dec: 4 },
+    { key: 'GBPTRY', rate: rates.GBP, dec: 4 },
+    { key: 'XAUTRY', rate: rates.XAU, dec: 0 },
+  ];
+
+  pairs.forEach(({ key, rate, dec }) => {
+    const val = rate ? fmt(rate, dec) : '···';
+    const el1 = document.getElementById('t-'  + key);
+    const el2 = document.getElementById('t2-' + key);
+    if (el1) el1.textContent = val;
+    if (el2) el2.textContent = val;
+  });
+}
+
+// ── Stock Prices ──────────────────────────────────────────────────────────────
+async function fetchStockPrice(ticker) {
+  const symbol = ticker.endsWith('.IS') ? ticker : `${ticker}.IS`;
+  const apis = [
+    `https://query2.finance.yahoo.com/v8/finance/chart/${symbol}`,
+    `https://corsproxy.io/?https://query2.finance.yahoo.com/v8/finance/chart/${symbol}`,
+    `https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd` // Test amaçlı, asıl veriyi sağlamaz
+  ];
+
+  for (let i = 0; i < apis.length; i++) {
+    try {
+      console.log(`Deneniyor API ${i+1}: ${apis[i]}`);
+      const res = await fetch(apis[i]);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      
+      // Yahoo Finance response structure check
+      if (data.chart && data.chart.result && data.chart.result[0].meta.regularMarketPrice) {
+        const price = data.chart.result[0].meta.regularMarketPrice;
+        console.log(`${ticker} güncellendi: ${price} TL`);
+        return price;
+      }
+      
+      // Coingecko test case (just to see if fetch works)
+      if (i === 2 && data.bitcoin) return null; 
+
+    } catch (error) {
+      console.warn(`API ${i+1} hatası:`, error);
+    }
+  }
+
+  console.error(`${ticker} için tüm API'ler başarısız oldu.`);
+  showErr("Yahoo Finance API erişilemiyor. Fiyatı manuel girin:");
+  return null;
+}
+
+// Manuel girilen fiyatları sakla
+function getSavedManualPrices() {
+  return JSON.parse(localStorage.getItem('fd_manual_prices') || '{}');
+}
+
+function saveManualPrice(ticker, price) {
+  const saved = getSavedManualPrices();
+  saved[ticker] = price;
+  localStorage.setItem('fd_manual_prices', JSON.stringify(saved));
+}
+
+async function fetchAllPrices() {
+  const tickers = [...new Set(portfolio.map(s => s.ticker))];
+  if (!tickers.length) return;
+
+  // Önce kaydedilmiş manuel fiyatları yükle (fallback olarak kullanmak üzere)
+  const savedPrices = getSavedManualPrices();
+
+  const results = await Promise.allSettled(
+    tickers.map(async t => ({ ticker: t, price: await fetchStockPrice(t) }))
+  );
+
+  results.forEach(r => {
+    if (r.status === 'fulfilled') {
+      if (r.value.price !== null) {
+        prices[r.value.ticker] = r.value.price;
+      } else if (savedPrices[r.value.ticker]) {
+        // API başarısız ama önceden girilmiş manuel fiyat varsa onu kullan
+        prices[r.value.ticker] = savedPrices[r.value.ticker];
+      }
+    }
+  });
+
+  renderTable();
+}
+
+function setManualPrice(id, inputEl) {
+  const val = parseFloat(inputEl.value);
+  if (isNaN(val) || val <= 0) return;
+  const stock = portfolio.find(s => s.id === id);
+  if (!stock) return;
+  
+  prices[stock.ticker] = val;
+  saveManualPrice(stock.ticker, val); // localStorage'a kaydet
+  renderTable();
+}
+
+// ── Portfolio ─────────────────────────────────────────────────────────────────
+function save() {
+  localStorage.setItem('fd_portfolio', JSON.stringify(portfolio));
+}
+
+function toggleForm() {
+  document.getElementById('addForm').classList.toggle('open');
+}
+
+function addStock() {
+  const ticker   = document.getElementById('iTickr').value.trim().toUpperCase();
+  const buyPrice = parseFloat(document.getElementById('iBuy').value);
+  const qty      = parseInt(document.getElementById('iQty').value);
+  const date     = document.getElementById('iDate').value;
+
+  if (!ticker)             return showErr('Ticker boş bırakılamaz.');
+  if (isNaN(buyPrice) || buyPrice <= 0) return showErr('Geçerli bir alış fiyatı girin.');
+  if (isNaN(qty) || qty <= 0)           return showErr('Geçerli bir miktar girin.');
+
+  portfolio.push({ id: Date.now(), ticker, buyPrice, qty, date });
+  save();
+  renderTable();
+  fetchAllPrices();
+
+  // Reset fields
+  ['iTickr','iBuy','iQty','iDate'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('addForm').classList.remove('open');
+}
+
+function deleteStock(id) {
+  portfolio = portfolio.filter(s => s.id !== id);
+  save();
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById('ptfBody');
+
+  if (!portfolio.length) {
+    tbody.innerHTML = `
+      <tr><td colspan="8">
+        <div class="empty">
+          <span class="empty-icon">📈</span>
+          <p>Portföyünüz boş — yukarıdaki "Hisse Ekle" butonunu kullanın.</p>
+        </div>
+      </td></tr>
+    `;
+    setSummary(0, 0);
+    return;
+  }
+
+  let totalCost = 0, totalVal = 0;
+
+  tbody.innerHTML = portfolio.map(s => {
+    const price = prices[s.ticker];
+    const cost  = s.buyPrice * s.qty;
+    totalCost  += cost;
+
+    if (price == null) {
+      return `
+        <tr>
+          <td>
+            <div class="sym">${s.ticker}</div>
+            <div class="sym-sub">alış: ${fmt(s.buyPrice)} ₺ · ${s.date || '—'}</div>
+          </td>
+          <td>${fmt(s.buyPrice)}</td>
+          <td>${s.qty.toLocaleString('tr-TR')}</td>
+          <td>
+            <div class="manual-price-wrap">
+              <input class="manual-price-input" type="number" step="0.01" min="0"
+                placeholder="fiyat gir"
+                onkeydown="if(event.key==='Enter') setManualPrice(${s.id}, this)"
+              />
+              <button class="manual-price-btn" onclick="setManualPrice(${s.id}, this.previousElementSibling)" title="Uygula">✓</button>
+            </div>
+          </td>
+          <td>—</td><td>—</td><td>—</td>
+          <td><button class="btn-del" onclick="deleteStock(${s.id})" title="Sil">×</button></td>
+        </tr>
+      `;
+    }
+
+    const val    = price * s.qty;
+    const pl     = val - cost;
+    const plPct  = cost > 0 ? (pl / cost * 100) : 0;
+    const cls    = pl >= 0 ? 'v-pos' : 'v-neg';
+    const sign   = pl >= 0 ? '+' : '';
+    totalVal    += val;
+
+    return `
+      <tr>
+        <td>
+          <div class="sym">${s.ticker}</div>
+          <div class="sym-sub">alış: ${fmt(s.buyPrice)} ₺ · ${s.date || '—'}</div>
+        </td>
+        <td>${fmt(s.buyPrice)}</td>
+        <td>${s.qty.toLocaleString('tr-TR')}</td>
+        <td>${fmt(price)}</td>
+        <td>${fmt(val)}</td>
+        <td class="${cls}">${sign}${fmt(pl)}</td>
+        <td class="${cls}">${sign}${fmt(plPct)}%</td>
+        <td><button class="btn-del" onclick="deleteStock(${s.id})" title="Sil">×</button></td>
+      </tr>
+    `;
+  }).join('');
+
+  setSummary(totalCost, totalVal);
+}
+
+function setSummary(cost, val) {
+  const pl    = val - cost;
+  const plPct = cost > 0 ? (pl / cost * 100) : 0;
+  const cls   = pl >= 0 ? 'v-pos' : 'v-neg';
+  const sign  = pl >= 0 ? '+' : '';
+
+  document.getElementById('sCost').textContent = cost > 0 ? fmt(cost) + ' ₺' : '—';
+  document.getElementById('sVal').textContent  = val  > 0 ? fmt(val)  + ' ₺' : '—';
+
+  const plEl = document.getElementById('sPL');
+  if (val > 0) {
+    plEl.textContent = `${sign}${fmt(pl)} ₺ (${sign}${fmt(plPct)}%)`;
+    plEl.className   = 'sum-val ' + cls;
+  } else {
+    plEl.textContent = '—';
+    plEl.className   = 'sum-val';
+  }
+}
+
+// ── Refresh Loop ──────────────────────────────────────────────────────────────
+async function refreshAll() {
+  const btn = document.getElementById('btnRefresh');
+  btn.classList.add('spinning');
+
+  await Promise.all([fetchRates(), fetchAllPrices()]);
+
+  document.getElementById('lastTime').textContent = nowStr();
+  restartCountdown();
+  setTimeout(() => btn.classList.remove('spinning'), 700);
+}
+
+function startTimer() {
+  clearInterval(timer);
+  timer = setInterval(refreshAll, 60000);
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+renderTable();
+refreshAll();
+startTimer();
+</script>
+
+</body>
+</html>
